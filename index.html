@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1220">
+<title>Harmonia Geométrica — Teach Music</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#f0f4fb;background:#0d1220}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 75% -12%,#24395a 0,transparent 48%),#0d1220;min-height:100vh}
+main{max-width:1150px;padding:36px 20px 60px;margin:auto}
+small.kicker{color:#9ee8d2;font-size:12px;letter-spacing:.19em;text-transform:uppercase;font-weight:750}
+h1{font-size:clamp(36px,6vw,65px);letter-spacing:-.05em;margin:12px 0 14px;line-height:1}
+h2{font-size:18px;margin:0 0 15px}
+p{color:#b8c7da;line-height:1.6}
+header p{max-width:700px;margin-bottom:28px}
+.layout{display:grid;grid-template-columns:minmax(290px,.9fr) minmax(350px,1.2fr);gap:17px}
+.panel{padding:23px;border:1px solid #344158;border-radius:20px;background:#182131;box-shadow:0 15px 40px #0002}
+.full{grid-column:1/-1}
+label{display:block;margin:16px 0 7px;font-weight:650;color:#d0dbea;font-size:14px}
+input:not([type=range]),select{color:#edf3fc;background:#0f1828;border:1px solid #4c5c75;min-height:45px;width:100%;border-radius:10px;padding:10px 12px;font:inherit}
+input:focus,select:focus,button:focus-visible{outline:2px solid #89bbff;outline-offset:2px}
+input[type=range]{width:100%;accent-color:#8fbfff}
+button{border:0;border-radius:11px;font-weight:750;min-height:44px;padding:10px 16px;cursor:pointer;font:inherit;background:#8abcf8;color:#0b1521}
+button.secondary{color:#f2f6fd;background:#28364d;border:1px solid #455776}
+button:disabled{cursor:not-allowed;opacity:.4}
+.buttons{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0 12px}
+.status{color:#a7efd6;font-size:14px;min-height:50px}
+.alert{font-size:13px;border-left:3px solid #f6d99a;padding-left:11px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1.12;border:1px solid #374965;border-radius:14px;background:#111c2e}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px}
+.metric{background:#101929;border-radius:10px;padding:12px}
+.metric span{color:#a8b8cf;display:block;font-size:11px}
+.metric strong{font-size:18px}
+#current-notes{font-size:14px;font-weight:600;color:#b1ead8;min-height:38px}
+.legend{display:flex;flex-wrap:wrap;gap:15px;color:#b8c6d8;font-size:12px}
+.swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+a{color:#90c6ff}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+footer{color:#91a4bb;font-size:12px;line-height:1.6;margin-top:20px}
+@media(max-width:790px){main{padding:28px 12px 45px}.layout{grid-template-columns:1fr}.panel{padding:17px}.full{grid-column:auto}.info{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><small class="kicker">Teach Music · Laboratório 01</small>
+<h1>Harmonia<br>Geométrica</h1>
+<p>Explore as notas de uma sonata de Beethoven e acompanhe como seu centro geométrico percorre um mapa inspirado no círculo das quintas. Os dados vêm da partitura; nenhuma IA generativa é necessária.</p></header>
+<div class="layout">
+<section class="panel">
+<h2>Escolha a obra</h2>
+<label for="search">Pesquisar sonata</label>
+<input id="search" type="search" placeholder="Ex.: 14, Moonlight, Patética">
+<label for="sonata">Sonata</label><select id="sonata"></select>
+<label for="movement">Movimento</label><select id="movement"></select>
+<label for="staff">Instrumento / pauta</label>
+<select id="staff"><option value="all">Piano — duas mãos</option><option value="1">Piano — mão direita</option><option value="2">Piano — mão esquerda</option></select>
+<label for="speed">Velocidade de leitura: <output id="speed-label">1,5</output> semínimas/segundo</label>
+<input id="speed" type="range" min=".5" max="4" step=".25" value="1.5">
+<div class="buttons"><button id="load">Carregar obra</button><button id="play" class="secondary" disabled>Reproduzir percurso</button><button id="reset" class="secondary" disabled>Reiniciar</button></div>
+<label for="position">Posição na partitura</label><input id="position" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Navegar pela partitura">
+<div id="status" class="status" role="status" aria-live="polite">Escolha uma obra para carregar a partitura.</div>
+<p class="alert">Esta é uma animação das notas escritas, e não uma gravação da música. A velocidade é aproximada e não considera rubato, repetições ou indicações expressivas.</p>
+</section>
+<section class="panel">
+<h2>Mapa harmônico</h2>
+<canvas id="map" width="720" height="650" aria-label="Mapa bidimensional das notas e sua trajetória"></canvas>
+<div class="metrics">
+<div class="metric"><span>Compasso</span><strong id="bar">—</strong></div>
+<div class="metric"><span>Tempo em semínimas</span><strong id="beat">—</strong></div>
+<div class="metric"><span>Notas ativas</span><strong id="count">—</strong></div>
+</div>
+<p id="current-notes">Nenhuma nota carregada.</p>
+<div class="legend"><span><i class="swatch" style="background:#f8dca5"></i>Notas ativas</span><span><i class="swatch" style="background:#a0edcf"></i>Centro vetorial</span><span><i class="swatch" style="background:#7bb6ff"></i>Percurso</span></div>
+</section>
+<section class="panel full info">
+<div><h2>O que você está vendo?</h2><p>As doze classes de altura estão distribuídas em círculo na ordem das quintas. Para cada instante, calculamos uma média vetorial das classes de notas presentes, ignorando a oitava. A linha mostra a trajetória desse centro conforme a música avança.</p><p>Essa é uma <b>projeção exploratória em duas dimensões</b>, não o espaço completo de acordes descrito por Dmitri Tymoczko. Notas diferentes podem ter o mesmo centro e a projeção não determina função harmônica ou emoção.</p></div>
+<div><h2>Dados e próximos passos</h2><p>As notas são lidas de arquivos TSV do <a href="https://github.com/DCMLab/beethoven_piano_sonatas" rel="noopener noreferrer" target="_blank">corpus Beethoven Piano Sonatas — DCMLab</a>. Este catálogo inclui uma seleção de obras disponíveis; pesquisas por títulos fora dele ainda não são suportadas.</p><p>Uma versão futura poderá mostrar condução de vozes, distâncias entre acordes e geometrias mais avançadas. Aqui, a escolha de mão direita ou esquerda usa as pautas da partitura como aproximação.</p></div>
+</section>
+</div>
+<footer>Dados do DCMLab: Hentschel e colaboradores, 2024/2025. Licença do corpus: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>. Ferramenta didática, não comercial.</footer>
+</main>
+<script>
+'use strict';
+const works=[
+{n:1,title:'Sonata nº 1 em fá menor',op:'Op. 2 nº 1',m:4},
+{n:2,title:'Sonata nº 2 em lá maior',op:'Op. 2 nº 2',m:4},
+{n:3,title:'Sonata nº 3 em dó maior',op:'Op. 2 nº 3',m:4},
+{n:5,title:'Sonata nº 5 em dó menor',op:'Op. 10 nº 1',m:3},
+{n:7,title:'Sonata nº 7 em ré maior',op:'Op. 10 nº 3',m:4},
+{n:8,title:'Sonata nº 8 em dó menor',op:'Op. 13 · Patética',m:3},
+{n:11,title:'Sonata nº 11 em si bemol maior',op:'Op. 22',m:4},
+{n:12,title:'Sonata nº 12 em lá bemol maior',op:'Op. 26 · Marcha fúnebre',m:4},
+{n:13,title:'Sonata nº 13 em mi bemol maior',op:'Op. 27 nº 1',m:4},
+{n:14,title:'Sonata nº 14 em dó sustenido menor',op:'Op. 27 nº 2 · Ao Luar / Moonlight',m:3},
+{n:15,title:'Sonata nº 15 em ré maior',op:'Op. 28 · Pastoral',m:4},
+{n:17,title:'Sonata nº 17 em ré menor',op:'Op. 31 nº 2 · Tempestade',m:3},
+{n:18,title:'Sonata nº 18 em mi bemol maior',op:'Op. 31 nº 3 · Caça',m:4},
+{n:21,title:'Sonata nº 21 em dó maior',op:'Op. 53 · Waldstein',m:3},
+{n:23,title:'Sonata nº 23 em fá menor',op:'Op. 57 · Appassionata',m:3},
+{n:29,title:'Sonata nº 29 em si bemol maior',op:'Op. 106 · Hammerklavier',m:4},
+{n:30,title:'Sonata nº 30 em mi maior',op:'Op. 109',m:3},
+{n:31,title:'Sonata nº 31 em lá bemol maior',op:'Op. 110',m:3},
+{n:32,title:'Sonata nº 32 em dó menor',op:'Op. 111',m:2}
+];
+const el=id=>document.getElementById(id);
+const names=['Dó','Dó♯','Ré','Mi♭','Mi','Fá','Fá♯','Sol','Lá♭','Lá','Si♭','Si'];
+const short=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const map=el('map'),ctx=map.getContext('2d');
+let allNotes=[],startIndex=0,active=[],t=0,maxT=0,trail=[],playing=false,lastFrame=0,lastSample=-1,frame=0;
+function opts(target,arr){target.replaceChildren();arr.forEach(item=>{let o=document.createElement('option');o.value=item.value;o.textContent=item.label;target.append(o)})}
+function updateWorks(){let q=el('search').value.toLocaleLowerCase('pt-BR').trim(),old=el('sonata').value;
+let found=works.filter(w=>(w.title+' '+w.op+' '+w.n).toLocaleLowerCase('pt-BR').includes(q));
+opts(el('sonata'),found.map(w=>({value:w.n,label:w.title+' · '+w.op})));
+if(found.some(w=>String(w.n)===old))el('sonata').value=old;
+updateMovements();
+if(!found.length)el('status').textContent='Nenhuma sonata encontrada neste catálogo.'}
+function updateMovements(){let w=works.find(w=>w.n===Number(el('sonata').value)),old=el('movement').value;
+opts(el('movement'),w?Array.from({length:w.m},(_,i)=>({value:i+1,label:(i+1)+'º movimento'})):[]);
+if(w&&Number(old)>=1&&Number(old)<=w.m)el('movement').value=old}
+function frac(x){if(x===undefined||x==='')return NaN;let a=String(x).split('/');return a.length===2?Number(a[0])/Number(a[1]):Number(x)}
+function pitchClass(m){return ((m%12)+12)%12}
+function center(pcs){let x=0,y=0;for(let pc of pcs){let a=-Math.PI/2+pitchClass(pc*7)*Math.PI/6;x+=Math.cos(a);y+=Math.sin(a)}return{x:x/pcs.length,y:y/pcs.length}}
+function draw(){const W=map.width,H=map.height,cx=W/2,cy=H/2,r=246;
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#111c2e';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='#344660';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+ctx.strokeStyle='#34445d';ctx.setLineDash([3,9]);ctx.lineWidth=1;
+for(let i=0;i<12;i++){const a=-Math.PI/2+i*Math.PI/6;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.stroke()}
+ctx.setLineDash([]);
+const pcs=new Set(active.map(n=>pitchClass(n.midi)));
+for(let i=0;i<12;i++){let a=-Math.PI/2+i*Math.PI/6,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r,pc=pitchClass(i*7),hit=pcs.has(pc);
+ctx.beginPath();ctx.arc(x,y,hit?26:23,0,2*Math.PI);ctx.fillStyle=hit?'#f8dca5':'#26364c';ctx.fill();
+ctx.font=(hit?'bold ':'')+'21px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=hit?'#102032':'#e4ecf7';ctx.fillText(short[pc],x,y)}
+if(trail.length>1){ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle='#7bb6ff';trail.forEach((v,i)=>{let x=cx+v.x*r*.85,y=cy+v.y*r*.85;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+if(pcs.size){const c=center(pcs);ctx.beginPath();ctx.arc(cx+c.x*r*.85,cy+c.y*r*.85,11,0,2*Math.PI);ctx.fillStyle='#a0edcf';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#0d1b23';ctx.stroke()}
+ctx.fillStyle='#9ab0c9';ctx.textAlign='center';ctx.font='17px system-ui';ctx.fillText('Centro vetorial',cx,cy+12)
+}
+function activeAt(pos){while(startIndex<allNotes.length&&allNotes[startIndex].start<=pos+1e-6){active.push(allNotes[startIndex]);startIndex++}active=active.filter(n=>n.end>pos+1e-6)}
+function show(append=true){activeAt(t);let pcs=[...new Set(active.map(n=>pitchClass(n.midi)))].sort((a,b)=>a-b);
+if(append&&pcs.length){trail.push(center(pcs));if(trail.length>450)trail.shift()}
+el('current-notes').textContent=pcs.length?'Notas presentes: '+pcs.map(n=>names[n]).join(' · '):'Pausa / nenhuma nota ativa';
+el('count').textContent=String(active.length);el('beat').textContent=t.toFixed(1).replace('.',',');
+el('bar').textContent=(active[0]||allNotes[Math.max(0,startIndex-1)])?.bar||'—';
+el('position').value=maxT?Math.round(1000*t/maxT):0;draw()}
+function rewind(){t=0;startIndex=0;active=[];trail=[];lastSample=-1;show()}
+function pause(){playing=false;cancelAnimationFrame(frame);el('play').textContent='Reproduzir percurso'}
+function tick(now){if(!playing)return;if(lastFrame)t+=(now-lastFrame)/1000*Number(el('speed').value);lastFrame=now;
+if(t>=maxT){t=maxT;show();pause();return}
+let sample=Math.floor(t*4);if(sample!==lastSample){lastSample=sample;show()}frame=requestAnimationFrame(tick)}
+function play(){if(!allNotes.length)return;if(playing){pause();return}if(t>=maxT)rewind();playing=true;lastFrame=0;el('play').textContent='Pausar';frame=requestAnimationFrame(tick)}
+function seek(){pause();t=maxT*Number(el('position').value)/1000;startIndex=0;active=[];trail=[];show()}
+async function load(){pause();let w=works.find(w=>w.n===Number(el('sonata').value));
+if(!w){el('status').textContent='Selecione uma sonata válida.';return}
+el('load').disabled=true;el('play').disabled=true;el('reset').disabled=true;el('position').disabled=true;
+el('status').textContent='Lendo a partitura no acervo DCMLab…';
+try{
+const id=String(w.n).padStart(2,'0')+'-'+el('movement').value;
+const url='https://raw.githubusercontent.com/DCMLab/beethoven_piano_sonatas/main/notes/'+id+'.notes.tsv';
+const res=await fetch(url);if(!res.ok)throw Error('Arquivo não disponível (HTTP '+res.status+').');
+const rows=(await res.text()).trim().split(/\r?\n/);const h=rows.shift().split('\t');const ix=Object.fromEntries(h.map((x,i)=>[x,i]));
+for(let field of ['quarterbeats','duration_qb','midi','staff','mc'])if(ix[field]===undefined)throw Error('Dados em formato inesperado.');
+const staff=el('staff').value;
+let parsed=rows.map(line=>{const c=line.split('\t'),start=frac(c[ix.quarterbeats]),duration=frac(c[ix.duration_qb]),midi=Number(c[ix.midi]);return{start,end:start+duration,midi,staff:c[ix.staff],bar:c[ix.mc]}})
+.filter(n=>Number.isFinite(n.start)&&Number.isFinite(n.end)&&n.end>n.start&&Number.isInteger(n.midi)&&n.midi>=0&&n.midi<=127&&(staff==='all'||n.staff===staff))
+.sort((a,b)=>a.start-b.start);
+if(!parsed.length)throw Error('Não há notas para esta seleção.');
+allNotes=parsed;maxT=Math.max(...allNotes.map(n=>n.end));rewind();
+el('status').textContent=allNotes.length.toLocaleString('pt-BR')+' notas carregadas · Sonata '+w.n+', movimento '+el('movement').value+'.';
+el('play').disabled=false;el('reset').disabled=false;el('position').disabled=false;
+}catch(err){allNotes=[];active=[];trail=[];maxT=0;draw();el('status').textContent='Erro ao carregar: '+err.message+' Verifique a conexão e tente novamente.'}
+finally{el('load').disabled=false}}
+el('search').addEventListener('input',updateWorks);
+el('sonata').addEventListener('change',updateMovements);
+el('speed').addEventListener('input',()=>el('speed-label').textContent=Number(el('speed').value).toLocaleString('pt-BR'));
+el('load').addEventListener('click',load);el('play').addEventListener('click',play);
+el('reset').addEventListener('click',()=>{pause();rewind()});
+el('position').addEventListener('input',seek);
+el('staff').addEventListener('change',()=>{if(allNotes.length){pause();el('status').textContent='A pauta mudou. Clique em Carregar obra para atualizar.'}});
+updateWorks();el('sonata').value='14';updateMovements();el('movement').value='1';draw();
+</script>
+</body>
+</html>
